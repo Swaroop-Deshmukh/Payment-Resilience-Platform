@@ -1,9 +1,13 @@
 package com.paymentplatform.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.paymentplatform.dto.PaymentCompletedEvent;
 import com.paymentplatform.dto.TransferRequest;
 import com.paymentplatform.dto.TransferResponse;
 import com.paymentplatform.entity.IdempotencyRecord;
 import com.paymentplatform.entity.LedgerEntry;
+import com.paymentplatform.entity.OutboxEvent;
 import com.paymentplatform.entity.Transaction;
 import com.paymentplatform.entity.Wallet;
 import com.paymentplatform.exception.DuplicateResourceException;
@@ -12,6 +16,7 @@ import com.paymentplatform.exception.InvalidTransferException;
 import com.paymentplatform.exception.ResourceNotFoundException;
 import com.paymentplatform.repository.IdempotencyRecordRepository;
 import com.paymentplatform.repository.LedgerEntryRepository;
+import com.paymentplatform.repository.OutboxEventRepository;
 import com.paymentplatform.repository.TransactionRepository;
 import com.paymentplatform.repository.WalletRepository;
 import org.springframework.stereotype.Service;
@@ -31,16 +36,22 @@ public class TransferExecutionService {
     private final TransactionRepository transactionRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
     public TransferExecutionService(
             WalletRepository walletRepository,
             TransactionRepository transactionRepository,
             LedgerEntryRepository ledgerEntryRepository,
-            IdempotencyRecordRepository idempotencyRecordRepository) {
+            IdempotencyRecordRepository idempotencyRecordRepository,
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.idempotencyRecordRepository = idempotencyRecordRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -123,6 +134,30 @@ public class TransferExecutionService {
         record.setTransaction(savedTx);
         record.setStatus("COMPLETED");
         idempotencyRecordRepository.save(record);
+
+        String eventId = UUID.randomUUID().toString();
+        PaymentCompletedEvent eventPayload = new PaymentCompletedEvent(
+                eventId,
+                "PAYMENT_COMPLETED",
+                savedTx.getTransactionReference(),
+                sourceWallet.getId(),
+                destWallet.getId(),
+                amountPaise,
+                CURRENCY_INR,
+                now
+        );
+
+        OutboxEvent outboxEvent = new OutboxEvent();
+        outboxEvent.setEventId(eventId);
+        outboxEvent.setAggregateId(savedTx.getTransactionReference());
+        outboxEvent.setEventType("PAYMENT_COMPLETED");
+        outboxEvent.setStatus("PENDING");
+        try {
+            outboxEvent.setPayload(objectMapper.writeValueAsString(eventPayload));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to serialize PAYMENT_COMPLETED outbox event", e);
+        }
+        outboxEventRepository.save(outboxEvent);
 
         return toResponse(savedTx);
     }

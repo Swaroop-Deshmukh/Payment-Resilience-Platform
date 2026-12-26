@@ -1,0 +1,53 @@
+package com.paymentplatform.repository;
+
+import com.paymentplatform.entity.OutboxEvent;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
+
+    @Query(value = """
+            SELECT * FROM outbox_events
+            WHERE status = 'PENDING'
+            ORDER BY created_at ASC
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<OutboxEvent> findPendingForUpdateSkipLocked(@Param("limit") int limit);
+
+    @Modifying
+    @Query("""
+            UPDATE OutboxEvent e
+            SET e.status = 'PUBLISHED', e.publishedAt = :publishedAt, e.lockedAt = null, e.claimToken = null
+            WHERE e.id = :id AND e.status = 'PROCESSING' AND e.claimToken = :claimToken
+            """)
+    int markPublishedIfClaimed(@Param("id") Long id,
+                               @Param("claimToken") String claimToken,
+                               @Param("publishedAt") OffsetDateTime publishedAt);
+
+    @Modifying
+    @Query("""
+            UPDATE OutboxEvent e
+            SET e.status = 'PENDING', e.retryCount = e.retryCount + 1, e.lockedAt = null, e.claimToken = null
+            WHERE e.id = :id AND e.status = 'PROCESSING' AND e.claimToken = :claimToken
+            """)
+    int releaseToPendingIfClaimed(@Param("id") Long id, @Param("claimToken") String claimToken);
+
+    @Modifying
+    @Query("""
+            UPDATE OutboxEvent e
+            SET e.status = 'PENDING', e.lockedAt = null, e.claimToken = null
+            WHERE e.status = 'PROCESSING' AND e.lockedAt < :cutoff
+            """)
+    int reclaimStaleProcessingEvents(@Param("cutoff") OffsetDateTime cutoff);
+
+    Optional<OutboxEvent> findByAggregateId(String aggregateId);
+
+    List<OutboxEvent> findByStatus(String status);
+}
