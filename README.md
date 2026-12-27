@@ -49,3 +49,15 @@ Expected response:
 ```powershell
 mvn test
 ```
+
+## Phase 8: Resilience, Recovery & Reconciliation
+- **Outbox Retry & Dead-Letter Policy:** Failed Kafka publications use exponential backoff with jitter (`app.outbox.base-backoff-ms`, `app.outbox.max-backoff-ms`) up to `app.outbox.max-retries` (default `5`), then transition to `DEAD_LETTER`.
+- **Kafka Delivery Guarantees:** At-least-once delivery with idempotent consumption (`processed_events` `ON CONFLICT DO NOTHING`) and `consumer_dead_letters` for malformed or permanently failing messages.
+- **Reconciliation:** `ReconciliationService` records `reconciliation_runs` and `reconciliation_mismatches` without ever mutating wallet balances or ledger entries.
+- **Admin Recovery APIs (`/api/admin/recovery/**`, `ADMIN` role required):**
+  - `GET /api/admin/recovery/outbox/failed`
+  - `POST /api/admin/recovery/outbox/{id}/retry`
+  - `GET /api/admin/recovery/consumer-dead-letters`
+  - `POST /api/admin/recovery/reconciliation/run`
+  - `GET /api/admin/recovery/reconciliation/runs`
+  - `GET /api/admin/recovery/reconciliation/runs/{runId}/mismatches`

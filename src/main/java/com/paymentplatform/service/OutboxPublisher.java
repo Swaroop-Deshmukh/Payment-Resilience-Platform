@@ -24,18 +24,27 @@ public class OutboxPublisher {
     private final String topic;
     private final int batchSize;
     private final Duration leaseDuration;
+    private final int maxRetries;
+    private final long baseBackoffMs;
+    private final long maxBackoffMs;
 
     public OutboxPublisher(
             OutboxBatchService outboxBatchService,
             KafkaTemplate<String, String> kafkaTemplate,
             @Value("${app.kafka.topic.payment-events:payment-events}") String topic,
             @Value("${app.outbox.batch-size:10}") int batchSize,
-            @Value("${app.outbox.lease-seconds:120}") long leaseSeconds) {
+            @Value("${app.outbox.lease-seconds:120}") long leaseSeconds,
+            @Value("${app.outbox.max-retries:5}") int maxRetries,
+            @Value("${app.outbox.base-backoff-ms:1000}") long baseBackoffMs,
+            @Value("${app.outbox.max-backoff-ms:60000}") long maxBackoffMs) {
         this.outboxBatchService = outboxBatchService;
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
         this.batchSize = batchSize;
         this.leaseDuration = Duration.ofSeconds(leaseSeconds);
+        this.maxRetries = maxRetries;
+        this.baseBackoffMs = baseBackoffMs;
+        this.maxBackoffMs = maxBackoffMs;
     }
 
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:5000}")
@@ -55,9 +64,15 @@ public class OutboxPublisher {
                             event.getEventId());
                 }
             } catch (Exception ex) {
-                log.warn("Failed to publish outbox eventId={}, releasing to PENDING: {}",
+                log.warn("Failed to publish outbox eventId={}, scheduling retry/DLQ: {}",
                         event.getEventId(), ex.getMessage());
-                outboxBatchService.releaseToPending(event.getId(), event.getClaimToken());
+                outboxBatchService.releaseForRetryOrDeadLetter(
+                        event.getId(),
+                        event.getClaimToken(),
+                        ex.getMessage(),
+                        maxRetries,
+                        baseBackoffMs,
+                        maxBackoffMs);
             }
         }
     }

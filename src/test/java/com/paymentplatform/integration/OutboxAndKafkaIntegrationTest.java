@@ -51,7 +51,8 @@ import static org.mockito.Mockito.reset;
 @Testcontainers
 @TestPropertySource(properties = {
         "app.outbox.enabled=true",
-        "app.outbox.poll-interval-ms=60000"
+        "app.outbox.poll-interval-ms=60000",
+        "spring.kafka.listener.auto-startup=true"
 })
 class OutboxAndKafkaIntegrationTest {
 

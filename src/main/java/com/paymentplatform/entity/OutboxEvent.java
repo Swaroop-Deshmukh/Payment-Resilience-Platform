@@ -48,6 +48,12 @@ public class OutboxEvent {
     @Column(name = "claim_token", length = 64)
     private String claimToken;
 
+    @Column(name = "next_retry_at")
+    private OffsetDateTime nextRetryAt;
+
+    @Column(name = "last_error", length = 500)
+    private String lastError;
+
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
@@ -93,4 +99,10 @@ public class OutboxEvent {
 
     public String getClaimToken() { return claimToken; }
     public void setClaimToken(String claimToken) { this.claimToken = claimToken; }
+
+    public OffsetDateTime getNextRetryAt() { return nextRetryAt; }
+    public void setNextRetryAt(OffsetDateTime nextRetryAt) { this.nextRetryAt = nextRetryAt; }
+
+    public String getLastError() { return lastError; }
+    public void setLastError(String lastError) { this.lastError = lastError; }
 }

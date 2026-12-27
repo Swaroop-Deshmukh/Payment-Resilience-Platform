@@ -17,16 +17,17 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     @Query(value = """
             SELECT * FROM outbox_events
             WHERE status = 'PENDING'
+              AND (next_retry_at IS NULL OR next_retry_at <= :now)
             ORDER BY created_at ASC
             LIMIT :limit
             FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
-    List<OutboxEvent> findPendingForUpdateSkipLocked(@Param("limit") int limit);
+    List<OutboxEvent> findPendingForUpdateSkipLocked(@Param("limit") int limit, @Param("now") OffsetDateTime now);
 
     @Modifying
     @Query("""
             UPDATE OutboxEvent e
-            SET e.status = 'PUBLISHED', e.publishedAt = :publishedAt, e.lockedAt = null, e.claimToken = null
+            SET e.status = 'PUBLISHED', e.publishedAt = :publishedAt, e.lockedAt = null, e.claimToken = null, e.lastError = null
             WHERE e.id = :id AND e.status = 'PROCESSING' AND e.claimToken = :claimToken
             """)
     int markPublishedIfClaimed(@Param("id") Long id,
@@ -36,10 +37,32 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
     @Modifying
     @Query("""
             UPDATE OutboxEvent e
-            SET e.status = 'PENDING', e.retryCount = e.retryCount + 1, e.lockedAt = null, e.claimToken = null
+            SET e.status = 'PENDING', e.retryCount = e.retryCount + 1, e.nextRetryAt = :nextRetryAt,
+                e.lastError = :lastError, e.lockedAt = null, e.claimToken = null
             WHERE e.id = :id AND e.status = 'PROCESSING' AND e.claimToken = :claimToken
             """)
-    int releaseToPendingIfClaimed(@Param("id") Long id, @Param("claimToken") String claimToken);
+    int releaseForRetryIfClaimed(@Param("id") Long id,
+                                 @Param("claimToken") String claimToken,
+                                 @Param("nextRetryAt") OffsetDateTime nextRetryAt,
+                                 @Param("lastError") String lastError);
+
+    @Modifying
+    @Query("""
+            UPDATE OutboxEvent e
+            SET e.status = 'DEAD_LETTER', e.retryCount = e.retryCount + 1,
+                e.lastError = :lastError, e.lockedAt = null, e.claimToken = null
+            WHERE e.id = :id AND e.status = 'PROCESSING' AND e.claimToken = :claimToken
+            """)
+    int markDeadLetterIfClaimed(@Param("id") Long id,
+                                @Param("claimToken") String claimToken,
+                                @Param("lastError") String lastError);
+
+    @Query("""
+            SELECT e FROM OutboxEvent e
+            WHERE e.status = 'DEAD_LETTER' OR (e.status = 'PENDING' AND e.retryCount > 0)
+            ORDER BY e.createdAt DESC, e.id DESC
+            """)
+    Page<OutboxEvent> findFailedOrDeadLetter(Pageable pageable);
 
     @Modifying
     @Query("""
