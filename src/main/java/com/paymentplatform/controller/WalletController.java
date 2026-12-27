@@ -28,6 +28,11 @@ public class WalletController {
                 .body(walletService.createWallet(principal.getUserId()));
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<WalletResponse> getMyWallet(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return ResponseEntity.ok(walletService.getMyWallet(principal.getUserId()));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<WalletResponse> getWallet(
             @PathVariable Long id,

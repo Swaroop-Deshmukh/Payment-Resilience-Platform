@@ -51,6 +51,7 @@ public class AuthService {
                 saved.getFullName(),
                 saved.getEmail(),
                 saved.getStatus(),
+                saved.getRole(),
                 saved.getCreatedAt()
         );
     }
@@ -86,6 +87,7 @@ public class AuthService {
                 user.getFullName(),
                 user.getEmail(),
                 user.getStatus(),
+                user.getRole(),
                 user.getCreatedAt()
         );
     }

@@ -34,6 +34,7 @@ public class UserService {
                 saved.getFullName(),
                 saved.getEmail(),
                 saved.getStatus(),
+                saved.getRole(),
                 saved.getCreatedAt()
         );
     }

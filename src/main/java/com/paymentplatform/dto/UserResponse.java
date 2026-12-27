@@ -7,6 +7,7 @@ public record UserResponse(
         String fullName,
         String email,
         String status,
+        String role,
         OffsetDateTime createdAt
 ) {
 }

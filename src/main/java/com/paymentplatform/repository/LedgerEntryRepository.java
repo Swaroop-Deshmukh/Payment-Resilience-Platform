@@ -15,4 +15,5 @@ public interface LedgerEntryRepository extends Repository<LedgerEntry, Long> {
     Optional<LedgerEntry> findById(Long id);
     List<LedgerEntry> findByTransactionId(Long transactionId);
     List<LedgerEntry> findByWalletId(Long walletId);
+    List<LedgerEntry> findAll();
 }

@@ -4,3 +4,22 @@ target/
 *.iml
 .vscode/
 .DS_Store
+# Dependencies
+node_modules/
+
+# Next.js generated files
+.next/
+out/
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Tool caches
+.turbo/

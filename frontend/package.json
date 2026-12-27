@@ -1,0 +1,14 @@
+{
+  "name": "payment-resilience-frontend",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "customer-dashboard",
+    "admin-dashboard"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "build": "npm run build --workspace=customer-dashboard && npm run build --workspace=admin-dashboard"
+  }
+}

@@ -41,7 +41,7 @@ class UserControllerTest {
     @Test
     void createUserReturnsCreated() throws Exception {
         UserResponse response = new UserResponse(
-                1L, "Aarav Sharma", "aarav@example.com", "ACTIVE", OffsetDateTime.now());
+                1L, "Aarav Sharma", "aarav@example.com", "ACTIVE", "USER", OffsetDateTime.now());
         when(userService.createUser(any(CreateUserRequest.class))).thenReturn(response);
 
         CreateUserRequest request = new CreateUserRequest("Aarav Sharma", "aarav@example.com");

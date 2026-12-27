@@ -44,6 +44,14 @@ public class WalletService {
     }
 
     @Transactional(readOnly = true)
+    public WalletResponse getMyWallet(Long authenticatedUserId) {
+        Wallet wallet = walletRepository.findByUserIdAndCurrency(authenticatedUserId, DEFAULT_CURRENCY)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No " + DEFAULT_CURRENCY + " wallet found for user " + authenticatedUserId));
+        return toResponse(wallet);
+    }
+
+    @Transactional(readOnly = true)
     public WalletResponse getWalletById(Long id, Long authenticatedUserId, boolean isAdmin) {
         Wallet wallet = walletRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Wallet not found with id: " + id));
