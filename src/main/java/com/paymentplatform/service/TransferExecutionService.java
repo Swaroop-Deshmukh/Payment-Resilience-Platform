@@ -55,7 +55,12 @@ public class TransferExecutionService {
     }
 
     @Transactional
-    public TransferResponse executeTransfer(TransferRequest request, String idempotencyKey, String requestHash) {
+    public TransferResponse executeTransfer(
+            TransferRequest request,
+            String idempotencyKey,
+            String requestHash,
+            Long authenticatedUserId,
+            boolean isAdmin) {
         Long sourceId = request.sourceWalletId();
         Long destId = request.destinationWalletId();
         Long amountPaise = request.amountPaise();
@@ -71,6 +76,11 @@ public class TransferExecutionService {
 
         Wallet sourceWallet = sourceId.equals(firstId) ? firstWallet : secondWallet;
         Wallet destWallet = destId.equals(firstId) ? firstWallet : secondWallet;
+
+        if (!isAdmin && !sourceWallet.getUser().getId().equals(authenticatedUserId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "You do not own source wallet " + sourceId);
+        }
 
         if (!CURRENCY_INR.equals(sourceWallet.getCurrency()) || !CURRENCY_INR.equals(destWallet.getCurrency())) {
             throw new InvalidTransferException("Only INR wallets are supported");

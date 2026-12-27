@@ -2,10 +2,12 @@ package com.paymentplatform.controller;
 
 import com.paymentplatform.dto.TransferRequest;
 import com.paymentplatform.dto.TransferResponse;
+import com.paymentplatform.security.AuthenticatedUser;
 import com.paymentplatform.service.TransferService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -25,8 +27,10 @@ public class TransferController {
     @PostMapping
     public ResponseEntity<TransferResponse> transfer(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody TransferRequest request) {
-        TransferResponse response = transferService.transfer(request, idempotencyKey);
+            @Valid @RequestBody TransferRequest request,
+            @AuthenticationPrincipal AuthenticatedUser principal) {
+        TransferResponse response = transferService.transfer(
+                request, idempotencyKey, principal.getUserId(), principal.isAdmin());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

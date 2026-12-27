@@ -25,9 +25,9 @@ public class WalletService {
     }
 
     @Transactional
-    public WalletResponse createWallet(CreateWalletRequest request) {
-        User user = userRepository.findById(request.userId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + request.userId()));
+    public WalletResponse createWallet(Long authenticatedUserId) {
+        User user = userRepository.findById(authenticatedUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + authenticatedUserId));
 
         if (walletRepository.findByUserIdAndCurrency(user.getId(), DEFAULT_CURRENCY).isPresent()) {
             throw new DuplicateResourceException(
@@ -44,9 +44,13 @@ public class WalletService {
     }
 
     @Transactional(readOnly = true)
-    public WalletResponse getWalletById(Long id) {
+    public WalletResponse getWalletById(Long id, Long authenticatedUserId, boolean isAdmin) {
         Wallet wallet = walletRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Wallet not found with id: " + id));
+        if (!isAdmin && !wallet.getUser().getId().equals(authenticatedUserId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "You do not have permission to access wallet " + id);
+        }
         return toResponse(wallet);
     }
 

@@ -18,7 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.KafkaContainer;
@@ -85,6 +87,9 @@ class OutboxAndKafkaIntegrationTest {
     @Autowired
     private ProcessedEventRepository processedEventRepository;
 
+    @Autowired
+    private KafkaListenerEndpointRegistry kafkaListenerEndpointRegistry;
+
     @MockitoSpyBean
     @SuppressWarnings("rawtypes")
     private KafkaTemplate kafkaTemplate;
@@ -110,11 +115,16 @@ class OutboxAndKafkaIntegrationTest {
 
         TransferResponse res = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 150_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         OutboxEvent event = outboxEventRepository.findByAggregateId(res.transactionReference()).orElseThrow();
         assertThat(event.getEventType()).isEqualTo("PAYMENT_COMPLETED");
         assertThat(event.getStatus()).isEqualTo("PENDING");
+
+        for (MessageListenerContainer container : kafkaListenerEndpointRegistry.getListenerContainers()) {
+            await().atMost(Duration.ofSeconds(30)).until(() ->
+                    container.getAssignedPartitions() != null && !container.getAssignedPartitions().isEmpty());
+        }
 
         outboxPublisher.publishPendingEvents();
 
@@ -140,7 +150,7 @@ class OutboxAndKafkaIntegrationTest {
 
         assertThatThrownBy(() -> transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 50_000L),
-                "idem-" + UUID.randomUUID()))
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false))
                 .isInstanceOf(InsufficientBalanceException.class);
 
         assertThat(outboxEventRepository.count()).isEqualTo(countBefore);
@@ -153,14 +163,19 @@ class OutboxAndKafkaIntegrationTest {
 
         TransferResponse res = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 50_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         OutboxEvent event = outboxEventRepository.findByAggregateId(res.transactionReference()).orElseThrow();
 
         CompletableFuture<?> failedFuture = CompletableFuture.failedFuture(new RuntimeException("Simulated broker down"));
         doReturn(failedFuture).when(kafkaTemplate).send(anyString(), anyString(), anyString());
         try {
-            outboxPublisher.publishPendingEvents();
+            for (MessageListenerContainer container : kafkaListenerEndpointRegistry.getListenerContainers()) {
+            await().atMost(Duration.ofSeconds(30)).until(() ->
+                    container.getAssignedPartitions() != null && !container.getAssignedPartitions().isEmpty());
+        }
+
+        outboxPublisher.publishPendingEvents();
         } finally {
             reset(kafkaTemplate);
         }
@@ -177,7 +192,7 @@ class OutboxAndKafkaIntegrationTest {
 
         TransferResponse res = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 25_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         OutboxEvent event = outboxEventRepository.findByAggregateId(res.transactionReference()).orElseThrow();
         CountDownLatch ready = new CountDownLatch(2);
@@ -212,10 +227,10 @@ class OutboxAndKafkaIntegrationTest {
 
         TransferResponse res1 = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 10_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
         TransferResponse res2 = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 10_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         OutboxEvent stale = outboxEventRepository.findByAggregateId(res1.transactionReference()).orElseThrow();
         stale.setStatus("PROCESSING");
@@ -245,7 +260,7 @@ class OutboxAndKafkaIntegrationTest {
 
         TransferResponse res = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 10_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         OutboxEvent event = outboxEventRepository.findByAggregateId(res.transactionReference()).orElseThrow();
         event.setStatus("PROCESSING");

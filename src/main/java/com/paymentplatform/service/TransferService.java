@@ -20,7 +20,11 @@ public class TransferService {
         this.transferExecutionService = transferExecutionService;
     }
 
-    public TransferResponse transfer(TransferRequest request, String idempotencyKey) {
+    public TransferResponse transfer(
+            TransferRequest request,
+            String idempotencyKey,
+            Long authenticatedUserId,
+            boolean isAdmin) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new InvalidTransferException("Idempotency-Key header is required");
         }
@@ -30,7 +34,8 @@ public class TransferService {
 
         String requestHash = computeRequestHash(request);
         try {
-            return transferExecutionService.executeTransfer(request, idempotencyKey.trim(), requestHash);
+            return transferExecutionService.executeTransfer(
+                    request, idempotencyKey.trim(), requestHash, authenticatedUserId, isAdmin);
         } catch (DataIntegrityViolationException ex) {
             if (!isIdempotencyConstraintViolation(ex)) {
                 throw ex;

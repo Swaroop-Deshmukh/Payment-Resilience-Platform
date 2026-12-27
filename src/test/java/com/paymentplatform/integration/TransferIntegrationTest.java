@@ -86,7 +86,7 @@ class TransferIntegrationTest {
 
         TransferResponse res = transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 150_000L),
-                "idem-" + UUID.randomUUID());
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
 
         assertThat(res.status()).isEqualTo("COMPLETED");
         assertThat(res.amountPaise()).isEqualTo(150_000L);
@@ -109,7 +109,7 @@ class TransferIntegrationTest {
 
         assertThatThrownBy(() -> transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 50_000L),
-                "idem-" + UUID.randomUUID()))
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false))
                 .isInstanceOf(InsufficientBalanceException.class);
 
         assertThat(walletRepository.findById(src.getId()).orElseThrow().getBalancePaise()).isEqualTo(10_000L);
@@ -122,12 +122,12 @@ class TransferIntegrationTest {
 
         assertThatThrownBy(() -> transferService.transfer(
                 new TransferRequest(src.getId(), src.getId(), 1_000L),
-                "idem-" + UUID.randomUUID()))
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false))
                 .isInstanceOf(InvalidTransferException.class);
 
         assertThatThrownBy(() -> transferService.transfer(
                 new TransferRequest(src.getId(), 999_999_999L, 1_000L),
-                "idem-" + UUID.randomUUID()))
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -137,14 +137,14 @@ class TransferIntegrationTest {
         Wallet dst = createUserAndWallet(0L);
         String key = "idem-" + UUID.randomUUID();
 
-        TransferResponse first = transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 100_000L), key);
-        TransferResponse replay = transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 100_000L), key);
+        TransferResponse first = transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 100_000L), key, src.getUser().getId(), false);
+        TransferResponse replay = transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 100_000L), key, src.getUser().getId(), false);
 
         assertThat(replay.transactionReference()).isEqualTo(first.transactionReference());
         assertThat(walletRepository.findById(src.getId()).orElseThrow().getBalancePaise()).isEqualTo(400_000L);
 
         assertThatThrownBy(() -> transferService.transfer(
-                new TransferRequest(src.getId(), dst.getId(), 200_000L), key))
+                new TransferRequest(src.getId(), dst.getId(), 200_000L), key, src.getUser().getId(), false))
                 .isInstanceOf(DuplicateResourceException.class);
     }
 
@@ -155,7 +155,7 @@ class TransferIntegrationTest {
 
         assertThatThrownBy(() -> transferService.transfer(
                 new TransferRequest(src.getId(), dst.getId(), 100L),
-                "idem-" + UUID.randomUUID()))
+                "idem-" + UUID.randomUUID(), src.getUser().getId(), false))
                 .isInstanceOf(InvalidTransferException.class);
 
         assertThat(walletRepository.findById(src.getId()).orElseThrow().getBalancePaise()).isEqualTo(100L);
@@ -168,9 +168,9 @@ class TransferIntegrationTest {
 
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             Callable<TransferResponse> t1 = () -> transferService.transfer(
-                    new TransferRequest(a.getId(), b.getId(), 100_000L), "idem-" + UUID.randomUUID());
+                    new TransferRequest(a.getId(), b.getId(), 100_000L), "idem-" + UUID.randomUUID(), a.getUser().getId(), false);
             Callable<TransferResponse> t2 = () -> transferService.transfer(
-                    new TransferRequest(b.getId(), a.getId(), 50_000L), "idem-" + UUID.randomUUID());
+                    new TransferRequest(b.getId(), a.getId(), 50_000L), "idem-" + UUID.randomUUID(), b.getUser().getId(), false);
 
             Future<TransferResponse> f1 = pool.submit(t1);
             Future<TransferResponse> f2 = pool.submit(t2);
@@ -194,7 +194,7 @@ class TransferIntegrationTest {
             Callable<TransferResponse> task = () -> {
                 ready.countDown();
                 start.await();
-                return transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 150_000L), key);
+                return transferService.transfer(new TransferRequest(src.getId(), dst.getId(), 150_000L), key, src.getUser().getId(), false);
             };
             Future<TransferResponse> f1 = pool.submit(task);
             Future<TransferResponse> f2 = pool.submit(task);
@@ -229,7 +229,7 @@ class TransferIntegrationTest {
                 try {
                     transferService.transfer(
                             new TransferRequest(src.getId(), dst.getId(), 600_000L),
-                            "idem-" + UUID.randomUUID());
+                            "idem-" + UUID.randomUUID(), src.getUser().getId(), false);
                     successes.incrementAndGet();
                 } catch (InsufficientBalanceException ex) {
                     failures.incrementAndGet();
@@ -261,7 +261,7 @@ class TransferIntegrationTest {
 
         try {
             assertThatThrownBy(() -> transferService.transfer(
-                    new TransferRequest(src.getId(), dst.getId(), 150_000L), key))
+                    new TransferRequest(src.getId(), dst.getId(), 150_000L), key, src.getUser().getId(), false))
                     .isInstanceOf(RuntimeException.class)
                     .hasMessageContaining("Simulated ledger entry failure");
         } finally {
