@@ -7,6 +7,10 @@ public record ConsumerDeadLetterResponse(
         String eventId,
         String topic,
         String errorMessage,
+        String status,
+        Integer replayAttempts,
+        String replayedBy,
+        OffsetDateTime replayedAt,
         OffsetDateTime createdAt
 ) {
 }

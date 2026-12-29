@@ -23,3 +23,13 @@ coverage/
 
 # Tool caches
 .turbo/
+
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Local environment secrets
+.env
+.env.*
+!.env.example

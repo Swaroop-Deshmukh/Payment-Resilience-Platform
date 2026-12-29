@@ -6,8 +6,12 @@ const ALLOWED_PREFIXES = new Set(["admin", "health", "auth"]);
 async function proxyRequest(req: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   if (req.method !== "GET" && req.method !== "HEAD") {
     const origin = req.headers.get("origin");
-    if (origin && origin !== req.nextUrl.origin) {
-      return NextResponse.json({ status: 403, error: "Forbidden", message: "CSRF origin mismatch" }, { status: 403 });
+    const host = req.headers.get("host");
+    if (origin && host) {
+      const originHost = new URL(origin).host;
+      if (originHost !== host) {
+        return NextResponse.json({ status: 403, error: "Forbidden", message: "CSRF origin mismatch" }, { status: 403 });
+      }
     }
   }
 

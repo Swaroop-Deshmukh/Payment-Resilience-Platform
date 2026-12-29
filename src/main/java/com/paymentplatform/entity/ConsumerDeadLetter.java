@@ -33,10 +33,28 @@ public class ConsumerDeadLetter {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "status", nullable = false, length = 20)
+    private String status = "PENDING";
+
+    @Column(name = "replay_attempts", nullable = false)
+    private Integer replayAttempts = 0;
+
+    @Column(name = "replayed_by", length = 255)
+    private String replayedBy;
+
+    @Column(name = "replayed_at")
+    private OffsetDateTime replayedAt;
+
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
             this.createdAt = OffsetDateTime.now();
+        }
+        if (this.status == null) {
+            this.status = "PENDING";
+        }
+        if (this.replayAttempts == null) {
+            this.replayAttempts = 0;
         }
     }
 
@@ -50,4 +68,12 @@ public class ConsumerDeadLetter {
     public String getErrorMessage() { return errorMessage; }
     public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public Integer getReplayAttempts() { return replayAttempts; }
+    public void setReplayAttempts(Integer replayAttempts) { this.replayAttempts = replayAttempts; }
+    public String getReplayedBy() { return replayedBy; }
+    public void setReplayedBy(String replayedBy) { this.replayedBy = replayedBy; }
+    public OffsetDateTime getReplayedAt() { return replayedAt; }
+    public void setReplayedAt(OffsetDateTime replayedAt) { this.replayedAt = replayedAt; }
 }

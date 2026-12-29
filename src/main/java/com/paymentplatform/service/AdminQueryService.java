@@ -1,5 +1,6 @@
 package com.paymentplatform.service;
 
+import com.paymentplatform.dto.AdminHealthResponse;
 import com.paymentplatform.dto.AdminMetricsResponse;
 import com.paymentplatform.dto.OutboxEventResponse;
 import com.paymentplatform.dto.PagedResponse;
@@ -19,12 +20,16 @@ import com.paymentplatform.repository.UserRepository;
 import com.paymentplatform.repository.WalletRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class AdminQueryService {
@@ -40,18 +45,51 @@ public class AdminQueryService {
     private final TransactionRepository transactionRepository;
     private final OutboxEventRepository outboxEventRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final KafkaAdmin kafkaAdmin;
 
     public AdminQueryService(
             UserRepository userRepository,
             WalletRepository walletRepository,
             TransactionRepository transactionRepository,
             OutboxEventRepository outboxEventRepository,
-            LedgerEntryRepository ledgerEntryRepository) {
+            LedgerEntryRepository ledgerEntryRepository,
+            JdbcTemplate jdbcTemplate,
+            KafkaAdmin kafkaAdmin) {
         this.userRepository = userRepository;
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.outboxEventRepository = outboxEventRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.kafkaAdmin = kafkaAdmin;
+    }
+
+    public AdminHealthResponse getSystemHealth() {
+        String pgStatus = checkPostgres();
+        String kafkaStatus = checkKafka();
+        String overall = ("UP".equals(pgStatus) && "UP".equals(kafkaStatus))
+                ? "UP"
+                : ("DOWN".equals(pgStatus) && "DOWN".equals(kafkaStatus) ? "DOWN" : "DEGRADED");
+        return new AdminHealthResponse(overall, "UP", pgStatus, kafkaStatus, OffsetDateTime.now());
+    }
+
+    private String checkPostgres() {
+        try {
+            Integer res = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+            return (res != null && res == 1) ? "UP" : "DOWN";
+        } catch (Exception ex) {
+            return "DOWN";
+        }
+    }
+
+    private String checkKafka() {
+        try (var client = org.apache.kafka.clients.admin.AdminClient.create(kafkaAdmin.getConfigurationProperties())) {
+            client.describeCluster().clusterId().get(3, TimeUnit.SECONDS);
+            return "UP";
+        } catch (Exception ex) {
+            return "DOWN";
+        }
     }
 
     @Transactional(readOnly = true)

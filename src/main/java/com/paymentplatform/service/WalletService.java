@@ -1,6 +1,8 @@
 package com.paymentplatform.service;
 
 import com.paymentplatform.dto.CreateWalletRequest;
+import com.paymentplatform.dto.TransferRequest;
+import com.paymentplatform.dto.TransferResponse;
 import com.paymentplatform.dto.WalletResponse;
 import com.paymentplatform.entity.User;
 import com.paymentplatform.entity.Wallet;
@@ -15,13 +17,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class WalletService {
 
     private static final String DEFAULT_CURRENCY = "INR";
+    private static final String SYSTEM_FUNDING_EMAIL = "system-funding@paymentplatform.internal";
 
     private final WalletRepository walletRepository;
     private final UserRepository userRepository;
+    private final TransferService transferService;
 
-    public WalletService(WalletRepository walletRepository, UserRepository userRepository) {
+    public WalletService(
+            WalletRepository walletRepository,
+            UserRepository userRepository,
+            TransferService transferService) {
         this.walletRepository = walletRepository;
         this.userRepository = userRepository;
+        this.transferService = transferService;
     }
 
     @Transactional
@@ -49,6 +57,25 @@ public class WalletService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No " + DEFAULT_CURRENCY + " wallet found for user " + authenticatedUserId));
         return toResponse(wallet);
+    }
+
+    public TransferResponse topUpMyWallet(Long authenticatedUserId, Long amountPaise, String idempotencyKey) {
+        Wallet userWallet = walletRepository.findByUserIdAndCurrency(authenticatedUserId, DEFAULT_CURRENCY)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "No " + DEFAULT_CURRENCY + " wallet found for user " + authenticatedUserId));
+
+        User systemUser = userRepository.findByEmail(SYSTEM_FUNDING_EMAIL)
+                .orElseThrow(() -> new IllegalStateException("System funding user not configured"));
+
+        Wallet systemWallet = walletRepository.findByUserIdAndCurrency(systemUser.getId(), DEFAULT_CURRENCY)
+                .orElseThrow(() -> new IllegalStateException("System funding wallet not configured"));
+
+        return transferService.transfer(
+                new TransferRequest(systemWallet.getId(), userWallet.getId(), amountPaise),
+                idempotencyKey,
+                systemUser.getId(),
+                true
+        );
     }
 
     @Transactional(readOnly = true)

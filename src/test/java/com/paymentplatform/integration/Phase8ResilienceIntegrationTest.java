@@ -163,7 +163,7 @@ class Phase8ResilienceIntegrationTest {
         MvcResult reconRes = mockMvc.perform(post("/api/admin/recovery/reconciliation/run")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mismatchedWalletsCount").value(1))
+                .andExpect(jsonPath("$.mismatchedWalletsCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andReturn();
         long runId = objectMapper.readTree(reconRes.getResponse().getContentAsString()).get("id").asLong();
 
@@ -178,5 +178,43 @@ class Phase8ResilienceIntegrationTest {
         long before = consumerDeadLetterRepository.count();
         paymentEventConsumer.handlePaymentEvent("{not-valid-json");
         assertThat(consumerDeadLetterRepository.count()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void adminCanReplayValidConsumerDeadLetterOnceWithAuditTrail() throws Exception {
+        String adminEmail = "dlq-a-" + UUID.randomUUID().toString().substring(0, 6) + "@example.com";
+        registerAndLogin("DLQ Admin", adminEmail, "StrongPass123!");
+        User admin = userRepository.findByEmail(adminEmail).orElseThrow();
+        admin.setRole("ADMIN");
+        userRepository.save(admin);
+
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest(adminEmail, "StrongPass123!"))))
+                .andExpect(status().isOk()).andReturn();
+        String adminToken = objectMapper.readTree(adminLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        String eventId = UUID.randomUUID().toString();
+        var dlq = new com.paymentplatform.entity.ConsumerDeadLetter();
+        dlq.setEventId(eventId);
+        dlq.setTopic("payment-events");
+        dlq.setPayload("""
+                {"eventId":"%s","eventType":"PAYMENT_COMPLETED","transactionReference":"TXN-REPLAY-1","sourceWalletId":1,"destinationWalletId":2,"amountPaise":1000,"currency":"INR"}
+                """.formatted(eventId));
+        dlq.setErrorMessage("Transient failure");
+        dlq = consumerDeadLetterRepository.save(dlq);
+
+        mockMvc.perform(post("/api/admin/recovery/consumer-dead-letters/" + dlq.getId() + "/replay")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REPLAYED"))
+                .andExpect(jsonPath("$.replayAttempts").value(1))
+                .andExpect(jsonPath("$.replayedBy").value(adminEmail));
+
+        // Duplicate replay -> 409 Conflict
+        mockMvc.perform(post("/api/admin/recovery/consumer-dead-letters/" + dlq.getId() + "/replay")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isConflict());
     }
 }

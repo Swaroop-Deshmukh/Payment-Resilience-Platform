@@ -32,6 +32,25 @@ public class TransactionController {
                 transactionQueryService.getMyTransactions(principal.getUserId(), page, size));
     }
 
+    @GetMapping("/me/statement")
+    public ResponseEntity<String> exportStatement(@AuthenticationPrincipal AuthenticatedUser principal) {
+        var page = transactionQueryService.getMyTransactions(principal.getUserId(), 0, 50);
+        StringBuilder csv = new StringBuilder("Reference,SourceWallet,DestinationWallet,AmountPaise,Currency,Status,CreatedAt\n");
+        for (var tx : page.content()) {
+            csv.append(tx.transactionReference()).append(',')
+                    .append(tx.sourceWalletId()).append(',')
+                    .append(tx.destinationWalletId()).append(',')
+                    .append(tx.amountPaise()).append(',')
+                    .append(tx.currency()).append(',')
+                    .append(tx.status()).append(',')
+                    .append(tx.createdAt()).append('\n');
+        }
+        return ResponseEntity.ok()
+                .header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=\"statement.csv\"")
+                .body(csv.toString());
+    }
+
     @GetMapping("/{reference}")
     public ResponseEntity<TransactionDetailResponse> getTransactionByReference(
             @PathVariable String reference,

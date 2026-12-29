@@ -42,7 +42,11 @@ export default function ReconciliationPage() {
                 <AlertTriangle className="w-5 h-5" />
               )}
               <span className="text-sm font-medium">
-                {data.ledgerBalanced ? "Double-entry ledger is balanced" : "Ledger imbalance detected"}
+                {data.ledgerBalanced &&
+                data.mismatchedWalletsCount === 0 &&
+                data.invalidCompletedTransactionsCount === 0
+                  ? "BALANCED — Double-entry ledger and all wallet balances match"
+                  : `MISMATCH_DETECTED — ${data.mismatchedWalletsCount} mismatched wallet(s), ${data.invalidCompletedTransactionsCount} invalid transaction(s)`}
               </span>
             </div>
 

@@ -114,3 +114,78 @@ export interface ApiErrorResponse {
   message?: string;
   details?: Record<string, string>;
 }
+
+export interface OutboxRecoveryResponse {
+  id: number;
+  eventId: string;
+  aggregateId: string;
+  eventType: string;
+  status: string;
+  retryCount: number;
+  nextRetryAt: string | null;
+  lastError: string | null;
+  createdAt: string;
+}
+
+export interface ConsumerDeadLetterResponse {
+  id: number;
+  eventId: string | null;
+  topic: string;
+  errorMessage: string;
+  status: string;
+  replayAttempts: number;
+  replayedBy: string | null;
+  replayedAt: string | null;
+  createdAt: string;
+}
+
+export interface ReconciliationRunResponse {
+  id: number;
+  status: string;
+  totalDebitsPaise: number;
+  totalCreditsPaise: number;
+  ledgerBalanced: boolean;
+  mismatchedWalletsCount: number;
+  invalidCompletedTransactionsCount: number;
+  totalWalletsChecked: number;
+  totalCompletedTransactionsChecked: number;
+  startedAt: string;
+  completedAt: string;
+}
+
+export interface ReconciliationMismatchResponse {
+  id: number;
+  mismatchType: string;
+  entityType: string;
+  entityId: string;
+  expectedValue: string;
+  actualValue: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface BeneficiaryResponse {
+  id: number;
+  targetWalletId: number;
+  nickname: string;
+  createdAt: string;
+}
+
+export interface NotificationResponse {
+  id: number;
+  type: string;
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface AdminAuditLogResponse {
+  id: number;
+  adminEmail: string;
+  action: string;
+  targetResource: string;
+  result: string;
+  details: string;
+  createdAt: string;
+}

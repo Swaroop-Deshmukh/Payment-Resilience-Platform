@@ -61,3 +61,54 @@ mvn test
   - `POST /api/admin/recovery/reconciliation/run`
   - `GET /api/admin/recovery/reconciliation/runs`
   - `GET /api/admin/recovery/reconciliation/runs/{runId}/mismatches`
+
+## Running the Complete Platform with Docker
+
+### Architecture
+```mermaid
+flowchart LR
+    CustUI["Customer Portal (:3000)"] -->|BFF /api/proxy| Backend["Spring Boot API (:8080)"]
+    AdminUI["Admin Portal (:3001)"] -->|BFF /api/proxy| Backend
+    Backend -->|JDBC| PG["PostgreSQL 16 (:5432)"]
+    Backend -->|KRaft| Kafka["Apache Kafka (:29092)"]
+```
+
+### 1. Prerequisites & Setup (Windows PowerShell)
+1. Start **Docker Desktop** and ensure `docker version` succeeds.
+2. Copy `.env.example` to `.env`:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+3. Generate a 256-bit JWT secret in PowerShell and paste it into `.env` as `JWT_SECRET`:
+   ```powershell
+   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Minimum 0 -Maximum 256 }))
+   ```
+4. Set a strong `DB_PASSWORD` in `.env`.
+
+### 2. Start, Monitor, and Stop
+- **Build and start all 5 services:**
+  ```powershell
+  docker compose up -d --build
+  ```
+- **Check container status:**
+  ```powershell
+  docker compose ps
+  ```
+- **View logs:**
+  ```powershell
+  docker compose logs -f backend
+  ```
+- **Open portals & health:**
+  - Customer Portal: `http://localhost:3000`
+  - Admin Portal: `http://localhost:3001`
+  - Backend Health: `Invoke-RestMethod http://localhost:8080/api/health`
+- **Stop safely (preserves PostgreSQL and Kafka volumes):**
+  ```powershell
+  docker compose down
+  ```
+  *(Never run `docker compose down -v` unless you intend to erase all persistent database and Kafka data.)*
+
+### 3. Local Tests & CI
+- **Backend tests:** `mvn clean test`
+- **Frontend checks:** `cd frontend; npm ci; npm run typecheck; npm run lint; npm run build`
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Runs `backend` (`mvn clean test`), `frontend` (`npm ci`, `typecheck`, `lint`, `build`), and `docker` (`docker compose config`, image builds) on every push/PR to `main`.

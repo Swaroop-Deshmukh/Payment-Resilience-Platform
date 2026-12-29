@@ -1,6 +1,7 @@
 package com.paymentplatform.controller;
 
 import com.paymentplatform.dto.AuthResponse;
+import com.paymentplatform.dto.ChangePasswordRequest;
 import com.paymentplatform.dto.LoginRequest;
 import com.paymentplatform.dto.RegisterRequest;
 import com.paymentplatform.dto.UserResponse;
@@ -39,5 +40,13 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(@AuthenticationPrincipal AuthenticatedUser principal) {
         return ResponseEntity.ok(authService.getCurrentUser(principal.getUserId()));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal AuthenticatedUser principal) {
+        authService.changePassword(principal.getUserId(), request);
+        return ResponseEntity.noContent().build();
     }
 }

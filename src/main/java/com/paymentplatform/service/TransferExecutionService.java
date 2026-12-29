@@ -37,6 +37,7 @@ public class TransferExecutionService {
     private final LedgerEntryRepository ledgerEntryRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final OutboxEventRepository outboxEventRepository;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     public TransferExecutionService(
@@ -45,12 +46,14 @@ public class TransferExecutionService {
             LedgerEntryRepository ledgerEntryRepository,
             IdempotencyRecordRepository idempotencyRecordRepository,
             OutboxEventRepository outboxEventRepository,
+            NotificationService notificationService,
             ObjectMapper objectMapper) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.ledgerEntryRepository = ledgerEntryRepository;
         this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.outboxEventRepository = outboxEventRepository;
+        this.notificationService = notificationService;
         this.objectMapper = objectMapper;
     }
 
@@ -168,6 +171,19 @@ public class TransferExecutionService {
             throw new IllegalStateException("Failed to serialize PAYMENT_COMPLETED outbox event", e);
         }
         outboxEventRepository.save(outboxEvent);
+
+        notificationService.createNotification(
+                sourceWallet.getUser(),
+                "OUTGOING_TRANSFER",
+                "Payment Sent",
+                "Sent " + amountPaise + " paise to Wallet #" + destWallet.getId()
+                        + " (Ref: " + savedTx.getTransactionReference() + ")");
+        notificationService.createNotification(
+                destWallet.getUser(),
+                "INCOMING_TRANSFER",
+                "Payment Received",
+                "Received " + amountPaise + " paise from Wallet #" + sourceWallet.getId()
+                        + " (Ref: " + savedTx.getTransactionReference() + ")");
 
         return toResponse(savedTx);
     }

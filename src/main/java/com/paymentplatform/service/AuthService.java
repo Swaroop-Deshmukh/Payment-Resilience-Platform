@@ -1,6 +1,7 @@
 package com.paymentplatform.service;
 
 import com.paymentplatform.dto.AuthResponse;
+import com.paymentplatform.dto.ChangePasswordRequest;
 import com.paymentplatform.dto.LoginRequest;
 import com.paymentplatform.dto.RegisterRequest;
 import com.paymentplatform.dto.UserResponse;
@@ -43,7 +44,7 @@ public class AuthService {
         user.setFullName(request.fullName().trim());
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole(DEFAULT_ROLE); // Always assign USER role on public registration
+        user.setRole(DEFAULT_ROLE);
         User saved = userRepository.save(user);
 
         return new UserResponse(
@@ -62,7 +63,6 @@ public class AuthService {
         User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
-        // Legacy users with NULL password_hash cannot log in with empty or default passwords
         if (user.getPasswordHash() == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidCredentialsException("Invalid email or password");
         }
@@ -90,5 +90,16 @@ public class AuthService {
                 user.getRole(),
                 user.getCreatedAt()
         );
+    }
+
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException("Current password is incorrect");
+        }
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
     }
 }
